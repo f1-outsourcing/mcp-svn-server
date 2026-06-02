@@ -9,7 +9,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-var version = "dev"
+var version = "0.0.5"
 
 func main() {
 	var showVersion bool

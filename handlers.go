@@ -3,11 +3,31 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
+
+// getAuthArgs checks for SVN_USERNAME and SVN_PASSWORD environment variables
+// and returns appropriate command arguments for SVN authentication
+func getAuthArgs() []string {
+	var args []string
+	
+	username := os.Getenv("SVN_USERNAME")
+	password := os.Getenv("SVN_PASSWORD")
+	
+	if username != "" {
+		args = append(args, "--username", username)
+	}
+	
+	if password != "" {
+		args = append(args, "--password", password)
+	}
+	
+	return args
+}
 
 func handleSvnStatus(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	repoPath := request.GetString("repo_path", "")
@@ -15,7 +35,9 @@ func handleSvnStatus(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		return mcp.NewToolResultError("repo_path is required"), nil
 	}
 
-	cmd := exec.Command("svn", "status", "--verbose", repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"status", "--verbose", repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn status failed: %v\n%s", err, string(out))), nil
@@ -35,7 +57,9 @@ func handleSvnDiffUnstaged(ctx context.Context, request mcp.CallToolRequest) (*m
 		return mcp.NewToolResultError("repo_path is required"), nil
 	}
 
-	cmd := exec.Command("svn", "diff", repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"diff", repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn diff failed: %v\n%s", err, string(out))), nil
@@ -56,7 +80,9 @@ func handleSvnDiffStaged(ctx context.Context, request mcp.CallToolRequest) (*mcp
 	}
 
 	// SVN doesn't have a direct equivalent to staged changes, so we'll show diff of working copy vs last commit
-	cmd := exec.Command("svn", "diff", "--summarize", repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"diff", "--summarize", repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn diff failed: %v\n%s", err, string(out))), nil
@@ -80,7 +106,9 @@ func handleSvnDiff(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 		return mcp.NewToolResultError("target is required"), nil
 	}
 
-	cmd := exec.Command("svn", "diff", "-r", target, repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"diff", "-r", target, repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn diff failed: %v\n%s", err, string(out))), nil
@@ -119,7 +147,9 @@ func handleSvnAdd(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallTo
 		}
 		
 		// Use svn add command
-		cmd := exec.Command("svn", "add", "--force", file)
+		authArgs := getAuthArgs()
+		args := append([]string{"add", "--force", file}, authArgs...)
+		cmd := exec.Command("svn", args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("failed to add %s: %v\n%s", file, err, string(out))), nil
@@ -141,7 +171,9 @@ func handleSvnRestore(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return mcp.NewToolResultError("file is required"), nil
 	}
 
-	cmd := exec.Command("svn", "revert", file)
+	authArgs := getAuthArgs()
+	args := append([]string{"revert", file}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn revert failed: %v\n%s", err, string(out))), nil
@@ -157,7 +189,9 @@ func handleSvnReset(ctx context.Context, request mcp.CallToolRequest) (*mcp.Call
 	}
 
 	// SVN reset would be revert all changes
-	cmd := exec.Command("svn", "revert", "--recursive", repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"revert", "--recursive", repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn revert failed: %v\n%s", err, string(out))), nil
@@ -176,7 +210,9 @@ func handleSvnCommit(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		return mcp.NewToolResultError("message is required"), nil
 	}
 
-	cmd := exec.Command("svn", "commit", "-m", message, repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"commit", "-m", message, repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn commit failed: %v\n%s", err, string(out))), nil
@@ -197,7 +233,9 @@ func handleSvnLog(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallTo
 		maxCount = int(mc)
 	}
 
-	cmd := exec.Command("svn", "log", "--limit", fmt.Sprintf("%d", maxCount), "--verbose", repoPath)
+	authArgs := getAuthArgs()
+	argsList := append([]string{"log", "--limit", fmt.Sprintf("%d", maxCount), "--verbose", repoPath}, authArgs...)
+	cmd := exec.Command("svn", argsList...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn log failed: %v\n%s", err, string(out))), nil
@@ -237,7 +275,9 @@ func handleSvnCreateBranch(ctx context.Context, request mcp.CallToolRequest) (*m
 	// Create repository structure using svn copy (equivalent to branch creation)
 	branchPath := fmt.Sprintf("%s/branches/%s", strings.TrimSuffix(url, "/"), branchName)
 	
-	cmd := exec.Command("svn", "copy", url, branchPath, "-m", fmt.Sprintf("Created branch %s", branchName))
+	authArgs := getAuthArgs()
+	args := append([]string{"copy", url, branchPath, "-m", fmt.Sprintf("Created branch %s", branchName)}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn copy failed: %v\n%s", err, string(out))), nil
@@ -258,7 +298,9 @@ func handleSvnCheckout(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 	}
 
 	// Checkout the provided URL to repo path
-	cmd := exec.Command("svn", "checkout", url, repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"checkout", url, repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn checkout failed: %v\n%s", err, string(out))), nil
@@ -279,7 +321,9 @@ func handleSvnShow(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 	}
 
 	// Show contents of a specific revision
-	cmd := exec.Command("svn", "cat", "-r", revision, repoPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"cat", "-r", revision, repoPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("svn cat failed: %v\n%s", err, string(out))), nil
@@ -296,7 +340,9 @@ func handleSvnBranch(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 
 	// List branches by checking directories in branches folder
 	branchesPath := fmt.Sprintf("%s/branches", repoPath)
-	cmd := exec.Command("svn", "list", branchesPath)
+	authArgs := getAuthArgs()
+	args := append([]string{"list", branchesPath}, authArgs...)
+	cmd := exec.Command("svn", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// If no branches directory, try to get branches from repository root or return error
